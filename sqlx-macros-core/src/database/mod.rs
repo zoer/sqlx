@@ -58,7 +58,16 @@ impl<DB: DatabaseExt> CachingDescribeBlocking<DB> {
                 }
             };
 
-            conn.describe(query).await
+            match conn.describe(query).await {
+                Ok(desc) => Ok(desc),
+                Err(e) => {
+                    // if is_io_or_protocol_error(&e) {
+                    if matches!(e, sqlx_core::Error::Io(_) | sqlx_core::Error::Protocol(_)) {
+                        cache.remove(database_url);
+                    }
+                    Err(e)
+                }
+            }
         })
     }
 }
